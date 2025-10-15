@@ -1,0 +1,81 @@
+#!/bin/bash
+
+v1() {
+cd /home/tomcat
+DISTRO="Sudha.Subramaniam@bakkt.com,AppleOSG@Bakkt.com,kari.donovan@bakkt.com,chris.wei@bakkt.com"
+# DISTRO="blaine.jones@bakkt.com"
+
+appleFeedDir="/usr/local/gretl/data/gretl-product-feeds/productcentral/productcentral"
+TODAY=$(date +"%Y%m%d")
+# TODAY="20240430"
+
+LOCALES="en_US en_CA fr_CA"
+FILESFOUND="FALSE"
+for locale in $LOCALES; do
+    if [ `ls -1 ${appleFeedDir}/Apple-${locale}*-FULL-${TODAY}*.json 2>/dev/null | wc -l ` -gt 0 ]; then
+        latestFullFeed=$(ls -tr ${appleFeedDir}/Apple-${locale}*-FULL-${TODAY}*.json | tail -1)
+        latestFullFeedFileName=$(echo "$latestFullFeed" | awk -F '/' '{print $NF}')
+        if [[ $(grep -c $latestFullFeedFileName ./mailAppleFeeds.log) -eq 0 ]]; then
+          echo "new file: $latestFullFeedFileName"
+          echo "$latestFullFeedFileName" | awk -F '/' '{print $NF}' >> ./mailAppleFeeds.log
+          cp $latestFullFeed /home/tomcat
+          FILESFOUND="TRUE"
+          #else
+          #echo "old file: $latestFullFeedFileName"
+        fi
+    #else
+       # echo "No files found matching Apple-${locale}*-FULL-${TODAY}*.json "
+    fi
+done
+
+if [ "$FILESFOUND" = "TRUE" ]; then
+    NOWTIME=$(date +"%H%M%S")
+    TODAYv2=$(date +"%Y-%b-%d")
+    # jar -cfMn Apple-FULL-FEEDS-${TODAY}_${NOWTIME}.zip  Apple*FULL*${TODAY}*.json
+    ./zip Apple-FULL-FEEDS-${TODAY}_${NOWTIME}.zip Apple*FULL*${TODAY}*.json
+    echo "Attached: New FULL Apple feeds ${TODAYv2}." | mailx -r "no-reply-linux-alerts@bakkt.com" -a Apple-FULL-FEEDS-${TODAY}_${NOWTIME}.zip -s "New Apple FULL Feeds for ${TODAYv2}" ${DISTRO}
+    rm ./Apple*FULL*${TODAY}*.json
+    rm Apple-FULL-FEEDS-${TODAY}_${NOWTIME}.zip
+fi
+}
+v2() {
+
+cd /home/tomcat
+# DISTRO="blaine.jones@bakkt.com"
+DISTRO="Sudha.Subramaniam@bakkt.com,AppleOSG@Bakkt.com,kari.donovan@bakkt.com,chris.wei@bakkt.com"
+logFile="/home/tomcat/mailAppleFeeds.log"
+feedListLog="/home/tomcat/feedFileList.log"
+# >${feedListLog} # Clear list each execution
+appleFeedDir="/usr/local/gretl/data/gretl-product-feeds/productcentral/productcentral"
+
+LOCALES="en_US en_CA fr_CA"
+FILESFOUND="FALSE"
+for locale in $LOCALES; do
+        latestFullFeed=$(ls -1tr ${appleFeedDir}/Apple-${locale}*-FULL*.json | tail -1)
+        latestFullFeedFileName=$(echo "$latestFullFeed" | awk -F '/' '{print $NF}')
+ #       echo "$locale   latestFullFeed: $latestFullFeed"
+ #       echo "                filename: $latestFullFeedFileName"
+        if [[ $(grep -c $latestFullFeedFileName ${logFile}) -eq 0 ]]; then
+ #           echo "new file: $latestFullFeedFileName"
+            # Write file to logfile so we don't send more than once.
+            echo "$latestFullFeedFileName" | awk -F '/' '{print $NF}' >> ${logFile}
+            cp $latestFullFeed /home/tomcat
+            FILESFOUND="TRUE"
+         fi
+done
+
+
+if [ "$FILESFOUND" = "TRUE" ]; then
+#    echo "file listing:"
+ #   ls -ltr
+    NOWTIME=$(date +"%H%M%S")
+    TODAYv2=$(date +"%Y-%b-%d")
+#    echo "zipping..."
+    ./zip Apple-FULL-FEEDS-${TODAY}_${NOWTIME}.zip Apple*FULL*.json
+#    echo "emailing"
+    echo "Attached: New FULL Apple feeds ${TODAYv2}." | mailx -r "no-reply-linux-alerts@bakkt.com" -a Apple-FULL-FEEDS-${TODAY}_${NOWTIME}.zip -s "New Apple FULL Feeds for ${TODAYv2}" ${DISTRO}                                                                                                         rm ./Apple*FULL*.json
+    rm Apple-FULL-FEEDS-${TODAY}_${NOWTIME}.zip
+fi
+
+}
+v2
